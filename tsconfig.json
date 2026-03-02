@@ -1,0 +1,211 @@
+# DBVISION — Landing Page Partenaires
+
+Landing page B2B optimisée conversion Meta Ads pour la plateforme DBVISION.
+
+---
+
+## Stack technique
+
+| Outil | Usage |
+|---|---|
+| **Next.js 14** | Framework React SSR/SSG |
+| **TypeScript** | Typage strict |
+| **Tailwind CSS** | Styles utilitaires |
+| **React Hook Form + Zod** | Formulaire + validation |
+| **Supabase** | Stockage des leads |
+| **Meta Pixel** | Tracking conversion |
+| **Calendly** | Prise de RDV |
+| **Vercel** | Déploiement & edge functions |
+
+---
+
+## Structure du projet
+
+```
+dbvision/
+├── pages/
+│   ├── _app.tsx          # Meta Pixel init + routing events
+│   ├── _document.tsx     # SEO, Open Graph, Schema.org
+│   ├── index.tsx         # Landing page principale
+│   ├── rendez-vous.tsx   # Page Calendly post-formulaire
+│   └── api/
+│       └── leads.ts      # Route API → Supabase
+├── components/
+│   └── LeadForm.tsx      # Formulaire pré-qualification
+├── lib/
+│   ├── pixel.ts          # Utilitaires Meta Pixel
+│   └── supabase.ts       # Client Supabase
+├── styles/
+│   └── globals.css       # CSS global + Tailwind
+└── .env.local.example    # Variables d'environnement
+```
+
+---
+
+## Installation locale
+
+```bash
+# 1. Cloner / dézipper le projet
+cd dbvision
+
+# 2. Installer les dépendances
+npm install
+
+# 3. Configurer les variables d'environnement
+cp .env.local.example .env.local
+# Éditer .env.local avec vos valeurs
+
+# 4. Lancer en dev
+npm run dev
+# → http://localhost:3000
+```
+
+---
+
+## Configuration Supabase
+
+### 1. Créer le projet
+Aller sur [supabase.com](https://supabase.com) → New project
+
+### 2. Créer la table `leads`
+Dans l'éditeur SQL de Supabase, exécuter :
+
+```sql
+create table leads (
+  id uuid default gen_random_uuid() primary key,
+  created_at timestamptz default now(),
+  restaurant_name text not null,
+  manager_name text not null,
+  address text not null,
+  city text not null,
+  specialty text not null,
+  phone text not null,
+  email text not null,
+  source text default 'meta_ads_landing',
+  ip_country text,
+  status text default 'new'
+);
+
+-- Index pour filtrer par date et statut
+create index leads_created_at_idx on leads(created_at desc);
+create index leads_status_idx on leads(status);
+
+-- Row Level Security (optionnel mais recommandé)
+alter table leads enable row level security;
+-- Seul le service role peut insérer (API route côté serveur)
+create policy "Service role only" on leads
+  for all using (auth.role() = 'service_role');
+```
+
+### 3. Récupérer les clés
+Projet → Settings → API :
+- `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
+- `anon public` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `service_role` → `SUPABASE_SERVICE_ROLE_KEY` (⚠️ secret, jamais côté client)
+
+---
+
+## Configuration Meta Pixel
+
+1. Aller sur [business.facebook.com](https://business.facebook.com) → Events Manager
+2. Créer un Pixel ou utiliser un existant
+3. Copier l'ID du Pixel
+4. Ajouter dans `.env.local` : `NEXT_PUBLIC_META_PIXEL_ID=VOTRE_ID`
+
+### Événements trackés
+| Événement | Déclencheur |
+|---|---|
+| `PageView` | Chaque chargement de page |
+| `Lead` | Soumission réussie du formulaire |
+| `Schedule` | Confirmation de RDV Calendly |
+
+---
+
+## Configuration Calendly
+
+1. Créer un compte sur [calendly.com](https://calendly.com)
+2. Créer un type d'événement "Appel Découverte" (20 min)
+3. Connecter Google Calendar dans Calendly → sync automatique
+4. Copier l'URL de l'événement
+5. Ajouter dans `.env.local` : `NEXT_PUBLIC_CALENDLY_URL=https://calendly.com/votre-compte/decouverte`
+
+---
+
+## Déploiement sur Vercel
+
+### Option A — Via CLI (recommandé)
+```bash
+# Installer Vercel CLI
+npm i -g vercel
+
+# Se connecter
+vercel login
+
+# Déployer (première fois)
+vercel
+
+# Déployer en production
+vercel --prod
+```
+
+### Option B — Via GitHub
+1. Pousser le code sur GitHub
+2. Aller sur [vercel.com](https://vercel.com) → New Project
+3. Importer le repository
+4. Configurer les variables d'environnement dans le dashboard Vercel
+5. Deploy
+
+### Variables d'environnement Vercel
+Dans le dashboard Vercel → Project → Settings → Environment Variables :
+
+```
+NEXT_PUBLIC_META_PIXEL_ID
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY          ← cocher "sensitive"
+NEXT_PUBLIC_CALENDLY_URL
+NEXT_PUBLIC_SITE_URL
+```
+
+### Domaine personnalisé
+Vercel → Project → Settings → Domains → Ajouter `partenaire.dbvision.fr`
+Puis configurer le DNS chez votre registrar :
+```
+Type: CNAME
+Name: partenaire
+Value: cname.vercel-dns.com
+```
+
+---
+
+## Optimisations Meta Ads
+
+### UTM Parameters
+Préfixez l'URL avec des UTMs pour tracker les sources :
+```
+https://partenaire.dbvision.fr/?utm_source=facebook&utm_medium=paid&utm_campaign=restaurants-paris
+```
+
+### Audience recommandée
+- Intérêts : restauration, entrepreneuriat, livraison de repas
+- Comportements : gérants de PME, utilisateurs de Uber Eats
+- Lookalike 1–3% sur la base des leads collectés
+
+### Événements de conversion à configurer dans Meta
+1. Lead → Optimisation campagne
+2. Schedule → Valeur haute (prospect qualifié)
+
+---
+
+## Maintenance et mises à jour
+
+```bash
+# Mettre à jour les dépendances
+npm update
+
+# Vérifier les vulnérabilités
+npm audit
+
+# Rebuild production
+npm run build
+```
